@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Connexion — Espace administration ONG KGA</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+<div class="login-screen">
+  <div class="login-card">
+    <div class="logo-mark"><i class="fa-solid fa-heart-circle-plus"></i></div>
+    <h1>Espace administration</h1>
+    <p class="sub">ONG KGA — Droit à la Vie. Connectez-vous pour gérer le contenu du site et les comptes utilisateurs.</p>
+
+    <div class="login-error" id="loginError"></div>
+    <div class="login-warning" id="storageWarning" style="display:none"></div>
+
+    <form id="loginForm">
+      <div class="field">
+        <label for="username">Nom d'utilisateur</label>
+        <input type="text" id="username" autocomplete="username" placeholder="admin" required>
+      </div>
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <input type="password" id="password" autocomplete="current-password" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn btn-primary">Se connecter <i class="fa-solid fa-arrow-right"></i></button>
+    </form>
+
+    <p class="login-hint">
+      Identifiants transmis par l'administrateur du site. Pensez à changer votre mot de passe dans « Mon compte » après la première connexion.<br>
+      <a href="../index.html" style="color:var(--bleu-roi);font-weight:600">← Retour au site public</a>
+      &nbsp;·&nbsp;
+      <a href="#" id="resetAccounts" style="color:#9aa5b1">Réinitialiser le compte administrateur</a>
+    </p>
+  </div>
+</div>
+
+<script src="../js/kga-store.js"></script>
+<script>
+  const warningBox = document.getElementById('storageWarning');
+
+  function showStorageWarning() {
+    let msg = "Le stockage local de votre navigateur n'est pas accessible, la connexion ne peut donc pas fonctionner. ";
+    if (location.protocol === 'file:') {
+      msg += "Vous avez ouvert ce fichier directement depuis votre ordinateur (adresse commençant par « file:// »). " +
+             "Lancez plutôt le site via un petit serveur local : double-cliquez sur « demarrer-le-site.bat » (Windows) ou « demarrer-le-site.command » (Mac), " +
+             "puis ouvrez l'adresse http://localhost:8000 indiquée, et retournez sur « Espace administrateur ».";
+    } else {
+      msg += "Vérifiez que la navigation privée est désactivée et que les cookies/stockage ne sont pas bloqués pour ce site, puis rechargez la page.";
+    }
+    warningBox.textContent = msg;
+    warningBox.style.display = 'block';
+  }
+
+  (async function init() {
+    if (window.KGAStorageAvailable && !KGAStorageAvailable()) { showStorageWarning(); return; }
+    try {
+      await KGAUsers.ensureSeeded();
+      // Déjà connecté ? on file directement au tableau de bord.
+      if (KGASession.get()) window.location.href = 'dashboard.html';
+    } catch (err) {
+      showStorageWarning();
+    }
+  })();
+
+  const form = document.getElementById('loginForm');
+  const errorBox = document.getElementById('loginError');
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    errorBox.classList.remove('show');
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const submitBtn = form.querySelector('button[type=submit]');
+    submitBtn.disabled = true;
+    try {
+      const user = await KGAUsers.authenticate(username, password);
+      if (!user) {
+        errorBox.textContent = "Nom d'utilisateur ou mot de passe incorrect.";
+        errorBox.classList.add('show');
+        submitBtn.disabled = false;
+        return;
+      }
+      KGASession.set(user);
+      window.location.href = 'dashboard.html';
+    } catch (err) {
+      errorBox.textContent = "Une erreur est survenue. Veuillez réessayer.";
+      errorBox.classList.add('show');
+      submitBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('resetAccounts').addEventListener('click', async (e) => {
+    e.preventDefault();
+    if (!confirm("Réinitialiser tous les comptes et recréer le compte administrateur par défaut (admin / Admin@2026) ?")) return;
+    try {
+      localStorage.removeItem('kga_users_v1');
+      localStorage.removeItem('kga_session_v1');
+      await KGAUsers.ensureSeeded();
+      alert("Compte administrateur réinitialisé : admin / Admin@2026");
+      location.reload();
+    } catch (err) {
+      showStorageWarning();
+    }
+  });
+</script>
+</body>
+</html>
